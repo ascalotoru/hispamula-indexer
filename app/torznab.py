@@ -88,6 +88,28 @@ def capabilities() -> str:
     )
 
 
+# Etiquetas de calidad de hispamula que Sonarr/Radarr no reconocen (las
+# clasifican como ``Unknown``). Se traducen a tokens estándar del parser.
+_LABEL_REPLACEMENTS = (
+    (re.compile(r"\bHD-?rip\b", re.I), "HDTV"),
+    (re.compile(r"\bDVD-?rip\b", re.I), "DVD"),
+    (re.compile(r"\bHDTV-(?:TDT|DVB)\b", re.I), "HDTV"),
+    (re.compile(r"\bDVD-(?:DVB|TDT)\b", re.I), "DVD"),
+    (re.compile(r"\bUHD\b", re.I), "2160p"),
+    (re.compile(r"\b4K\b", re.I), "2160p"),
+    (re.compile(r"\bHD\b", re.I), "HDTV"),
+    (re.compile(r"\b(1080|720|576|480|360)(?!p)\b", re.I), r"\1p"),
+)
+
+
+def normalize_quality_label(label: str) -> str:
+    """Deja en la etiqueta sólo tokens de calidad que entienden los *arr."""
+    out = label
+    for pattern, repl in _LABEL_REPLACEMENTS:
+        out = pattern.sub(repl, out)
+    return re.sub(r"\b2160p\b(?:\s+2160p\b)+", "2160p", out)
+
+
 def _release_name(f: Ed2kFile, categories: list[int]) -> str:
     """Añade el año de la ficha al nombre del fichero si no lo lleva.
 
@@ -109,7 +131,8 @@ def _release_name(f: Ed2kFile, categories: list[int]) -> str:
 
 def _item_xml(f: Ed2kFile, categories: list[int], pubdate: str) -> str:
     guid = f.hash
-    label = f" [{f.group_label}]" if f.group_label else ""
+    quality = normalize_quality_label(f.group_label)
+    label = f" [{quality}]" if quality else ""
     release = _release_name(f, categories)
     title = escape(f"{release}{label}")
     magnet = quoteattr(to_magnet(f.hash, release, f.size))

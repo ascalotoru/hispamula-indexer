@@ -74,7 +74,7 @@ def _movie_file(name: str, year: int | None = None) -> Ed2kFile:
 def test_feed_anade_anio_para_radarr():
     """Sin año Radarr rechaza el release con "Unable to parse release"."""
     xml = feed([(_movie_file("El Robo Del Siglo.mkv", 2020), [2000, 2040])])
-    assert "<title>El Robo Del Siglo (2020).mkv [HD 1080p: mkv (HEVC 10b-AC3)]</title>" in xml
+    assert "<title>El Robo Del Siglo (2020).mkv [HDTV 1080p: mkv (HEVC 10b-AC3)]</title>" in xml
 
 
 def test_magnet_usa_el_nombre_con_anio():
@@ -86,19 +86,19 @@ def test_magnet_usa_el_nombre_con_anio():
 
 def test_feed_no_duplica_anio():
     xml = feed([(_movie_file("Los Ladrones (2022).mkv", 2022), [2000, 2080])])
-    assert "<title>Los Ladrones (2022).mkv [HD 1080p" in xml
+    assert "<title>Los Ladrones (2022).mkv [HDTV 1080p" in xml
     assert "Los Ladrones (2022) (2022)" not in xml
 
 
 def test_feed_no_anade_anio_a_subtitulos():
     """Un .srt con año se consideraría release válido y Radarr lo descargaría."""
     xml = feed([(_movie_file("El Robo Del Siglo.srt", 2020), [2000, 2040])])
-    assert "<title>El Robo Del Siglo.srt [HD 1080p" in xml
+    assert "<title>El Robo Del Siglo.srt [HDTV 1080p" in xml
 
 
 def test_feed_no_anade_anio_a_series():
     xml = feed([(_movie_file("Terminator.mkv", 2008), [5000, 5040])])
-    assert "<title>Terminator.mkv [HD 1080p" in xml
+    assert "<title>Terminator.mkv [HDTV 1080p" in xml
 
 
 def test_feed_includes_quality_label():
@@ -119,9 +119,35 @@ def test_feed_includes_quality_label():
         ]
     )
     assert "Linternas 1x01.mkv [1080p: mkv (HEVC 10b-AC3)]" in xml
-    assert "Linternas 1x01.mkv [UHD 4K: mkv (HEVC 10b-AC3)]" in xml
+    assert "Linternas 1x01.mkv [2160p: mkv (HEVC 10b-AC3)]" in xml
     assert "<category>5040</category>" in xml
     assert "<category>5045</category>" in xml
+
+
+def test_normaliza_calidades_no_reconocidas():
+    """HDrip/DVD-Rip hacían que Sonarr/Radarr clasificaran como Unknown."""
+    from app.torznab import normalize_quality_label
+
+    assert normalize_quality_label("HDrip 1080: mkv (HEVC 10b-AC3)") == (
+        "HDTV 1080p: mkv (HEVC 10b-AC3)"
+    )
+    assert normalize_quality_label("DVD-Rip: avi (XviD-AC3)") == "DVD: avi (XviD-AC3)"
+    assert normalize_quality_label("DVD-DVB: avi (XviD-mp3)") == "DVD: avi (XviD-mp3)"
+    assert normalize_quality_label("HDTV-TDT: avi (XviD-mp3)") == "HDTV: avi (XviD-mp3)"
+    assert normalize_quality_label("UHD 4K: mkv (HEVC 10b-AC3)") == "2160p: mkv (HEVC 10b-AC3)"
+
+
+def test_feed_normaliza_etiqueta_de_calidad():
+    f = Ed2kFile(
+        url="ed2k://|file|a|10|0123456789ABCDEF0123456789ABCDEF|/",
+        name="Poquita Fe 2x01.mkv",
+        size=10,
+        hash="0123456789ABCDEF0123456789ABCDEF",
+        group_id=1,
+        group_label="HDrip 1080: mkv (HEVC 10b-AC3)",
+    )
+    xml = feed([(f, [5000, 5040, 5090])])
+    assert "<title>Poquita Fe 2x01.mkv [HDTV 1080p: mkv (HEVC 10b-AC3)]</title>" in xml
 
 
 def test_to_magnet_matches_amulerr_format():

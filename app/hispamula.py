@@ -285,7 +285,7 @@ def torznab_category(typ: str) -> int:
 
 
 _UHD_RE = re.compile(r"\b(2160p|4k|uhd)\b", re.I)
-_HD_RE = re.compile(r"\b(1080p|720p)\b", re.I)
+_HD_RE = re.compile(r"\b(1080p?|720p?)\b", re.I)
 _SD_RE = re.compile(r"\b(480p|576p|360p|xvid|dvdrip|dvd-rip)\b", re.I)
 _WEB_DL_RE = re.compile(r"\bweb-?dl\b", re.I)
 _BLURAY_RE = re.compile(r"\b(blu-?ray|bd-?rip|brrip|bdrip)\b", re.I)
