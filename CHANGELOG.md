@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.2](https://github.com/ascalotoru/hispamula-indexer/compare/v1.1.1...v1.1.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* normalizar etiquetas de calidad para Sonarr y Radarr ([db3cef0](https://github.com/ascalotoru/hispamula-indexer/commit/db3cef0c04bec5e48f0b5f01651b985931d006dd))
+
 ## [1.1.1](https://github.com/ascalotoru/hispamula-indexer/compare/v1.1.0...v1.1.1) (2026-11-22)
 
 
