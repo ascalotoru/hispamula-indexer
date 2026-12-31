@@ -74,6 +74,20 @@ Torznab indexer for hispamula.org (eMule/eD2k links). Python 3.12 + FastAPI. Ser
 - If a change affects routes, env vars, scraping flow, or integration, update the corresponding docs (`README.md`, this `AGENTS.md`) in the same change.
 - If the change is docs-only, use a separate `docs:` commit.
 
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues (`ascalotoru/hispamula-indexer`), via `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.
+
 ## Commits
 
 - Commits are grouped **by functionality**: one logical change per commit (feat/fix/docs/chore), following conventional-commit prefixes (e.g. `feat:`, `fix:`, `docs:`, `chore:`, `test:`).
