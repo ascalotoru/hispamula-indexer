@@ -27,7 +27,7 @@ Torznab indexer for hispamula.org (eMule/eD2k links). Python 3.12 + FastAPI. Ser
   - **Legacy** (old publications): each row is a `javascript:Download(<group>,'<code>')` link, no checkboxes. Must be fetched **per row** with its own `code`; `_parse_group` marks them with `code` set (None = batch). Do not skip them or their files are lost.
 - Fetch links: `GET /ajax/download.php?id=<group>&code=<mask>` → `<textarea id="ELINKSLIST">` with one `ed2k://|file|NAME|SIZE|HASH|/` per line. `code` is a bitmask string ('1' at position *i* = select checkbox *i*).
 - Correlate rows ↔ ed2k by **index** (row filename = display name; ed2k `NAME` is dotted). Do not match by name.
-- Recent releases: `GET /atom.xml` (Atom) lists recent titles with their `title_id`; `novedades()` parses it. Cheap alternative to the front page, used by `/status` to know what is cached.
+- Recent releases: `GET /atom.xml` (Atom) lists recent titles with their `title_id`, `<title>` and `<published>`; `novedades()` returns `Novedad(title_id, title, published)`. It is the source of the recent feed (`t=rss` and no-`q` Torznab searches) and of `/status`. On atom error/empty it falls back to scraping the front page (`/?view=search&q=`).
 
 ## Auth
 
@@ -37,7 +37,8 @@ Torznab indexer for hispamula.org (eMule/eD2k links). Python 3.12 + FastAPI. Ser
 
 ## Torznab routes
 
-- Served at `/`, `/api`, and `/api/api` (Prowlarr appends `/api` to the base URL). Endpoints: `t=caps`, `t=search`, `t=movie`, `t=tvsearch`.
+- Served at `/`, `/api`, and `/api/api` (Prowlarr appends `/api` to the base URL). Endpoints: `t=caps`, `t=search`, `t=movie`, `t=tvsearch`, `t=rss`.
+- `t=rss` (and `search`/`movie`/`tvsearch` with empty `q`, which is what Radarr/Sonarr RSS sync actually calls) serves recent releases from `atom.xml` ordered newest first, limited to `HISPAMULA_RSS_MAX_RESULTS` titles of the requested type. `t=rss` includes all types and ignores `cat`; `t=movie`/`t=tvsearch` filter by detail type. TV uses `looks_like_tv` title hint (`Serie…`, `Miniserie…`, `Temporada…`) prefilter before scraping details. Each item uses the novedad's real `<published>` as `<pubDate>`; `q` searches keep current time. Caps has no `rss` field in Torznab; don't invent one.
 - Every item MUST include `<pubDate>` — Prowlarr rejects feeds without it.
 - Title quality labels MUST be normalized to tokens Sonarr/Radarr recognize (`normalize_quality_label` in `app/torznab.py`: `HDrip 1080` → `HDTV 1080p`, `DVD-Rip` → `DVD`, `UHD 4K` → `2160p`). Unrecognized labels make the *arr classify the release as `Unknown` and reject it.
 - Movie item titles MUST carry the year from the title page (`Nombre (2020) [group label]`, year before the bracket). Radarr rejects year-less names as `Unable to parse release`. The magnet `dn` uses that same year-suffixed filename: aMulerr names the aMule file from `dn`, and Radarr parses the downloaded filename on import (year-less → `Movie title mismatch`, import blocked). Only video extensions get the year: appending it to a `.srt` made Radarr treat the subtitle as a valid release.

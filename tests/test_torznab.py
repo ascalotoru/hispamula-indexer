@@ -45,6 +45,23 @@ def test_feed_escapes_and_item():
     assert 'torznab:attr name="seeders"' in xml
 
 
+def test_feed_usa_published_por_item():
+    from datetime import datetime, timezone
+
+    published = datetime(2020, 5, 17, 12, 0, 0, tzinfo=timezone.utc)
+    f = Ed2kFile(
+        url="ed2k://|file|a|10|0123456789ABCDEF0123456789ABCDEF|/",
+        name="a.mkv",
+        size=10,
+        hash="0123456789ABCDEF0123456789ABCDEF",
+        group_id=1,
+        group_label="",
+        published=published,
+    )
+    xml = feed([(f, [2000])])
+    assert "<pubDate>Sun, 17 May 2020 12:00:00 GMT</pubDate>" in xml
+
+
 def test_feed_includes_page_link():
     f = Ed2kFile(
         url="ed2k://|file|a|10|0123456789ABCDEF0123456789ABCDEF|/",
