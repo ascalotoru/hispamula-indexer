@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/ascalotoru/hispamula-indexer/compare/v1.1.2...v1.2.0) (2026-12-31)
+
+
+### Features
+
+* servir feed rss de novedades con fecha real ([05745c8](https://github.com/ascalotoru/hispamula-indexer/commit/05745c8d9c13906ad5981e07df02cb203bcc62ce))
+* servir feed rss de novedades con fecha real ([0004b15](https://github.com/ascalotoru/hispamula-indexer/commit/0004b15ef5ae78b2825d552ace291f48e5888a0e))
+
 ## [1.1.2](https://github.com/ascalotoru/hispamula-indexer/compare/v1.1.1...v1.1.2) (2026-12-29)
 
 
