@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
 from bs4 import BeautifulSoup
 
@@ -13,6 +14,7 @@ from .session import HispamulaSession
 TITLE_ID_RE = re.compile(r"title=(\d+)")
 YEAR_RE = re.compile(r"\b(\d{4})\b")
 QUERY_YEAR_RE = re.compile(r"\s+\d{4}\s*$")
+TV_HINT_RE = re.compile(r"\(\s*(?:mini\s*serie|miniserie|serie|docuserie|temporada)\b", re.I)
 ED2K_RE = re.compile(r"ed2k://\|file\|([^|]*)\|(\d+)\|([0-9A-Fa-f]{32})\|/")
 DOWNLOAD_JS_RE = re.compile(r"Download\((\d+),'([01]+)'\)")
 ATOM_NS = {"atom": "http://www.w3.org/2005/Atom"}
@@ -32,6 +34,15 @@ class SearchResult:
 
 
 @dataclass
+class Novedad:
+    """Entrada del feed Atom de novedades de hispamula."""
+
+    title_id: int
+    title: str
+    published: datetime | None = None
+
+
+@dataclass
 class Ed2kFile:
     url: str
     name: str
@@ -42,6 +53,7 @@ class Ed2kFile:
     downloads: int = 0
     title_id: int = 0
     year: int | None = None
+    published: datetime | None = None
 
 
 @dataclass
@@ -67,6 +79,11 @@ class GroupRow:
     downloads: int
     group_id: int
     code: str | None = None
+
+
+def looks_like_tv(title: str) -> bool:
+    """Pista de tipo serie en el título del atom.xml (p. ej. '(Serie de TV)')."""
+    return bool(TV_HINT_RE.search(title))
 
 
 def _extract_year(title_text: str) -> int | None:
@@ -131,23 +148,43 @@ def search(session: HispamulaSession, query: str) -> list[SearchResult]:
     return results
 
 
-def novedades(session: HispamulaSession) -> list[int]:
-    """IDs de título del feed Atom de novedades.
+def _parse_published(text: str) -> datetime | None:
+    text = text.strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def novedades(session: HispamulaSession) -> list[Novedad]:
+    """Entradas del feed Atom de novedades, en el orden del feed.
 
     Una sola petición barata (sin el N+1 de las fichas); sirve para saber
-    qué títulos recientes están en caché sin raspar la portada.
+    qué títulos recientes están en caché y como fuente del feed reciente.
     """
     response = session.get("/atom.xml")
     root = ET.fromstring(response.text)
-    ids: list[int] = []
+    out: list[Novedad] = []
     for entry in root.findall("atom:entry", ATOM_NS):
         link = entry.find("atom:link", ATOM_NS)
         if link is None:
             continue
         match = TITLE_ID_RE.search(link.get("href", ""))
-        if match is not None:
-            ids.append(int(match.group(1)))
-    return ids
+        if match is None:
+            continue
+        title = entry.findtext("atom:title", default="", namespaces=ATOM_NS).strip()
+        published = _parse_published(
+            entry.findtext("atom:published", default="", namespaces=ATOM_NS)
+        )
+        out.append(Novedad(int(match.group(1)), title, published))
+    return out
 
 
 def _parse_group(table) -> tuple[str, list[GroupRow]]:

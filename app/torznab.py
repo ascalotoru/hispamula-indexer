@@ -142,12 +142,15 @@ def _item_xml(f: Ed2kFile, categories: list[int], pubdate: str) -> str:
         f'  <torznab:attr name="category" value="{c}"/>\n' for c in categories
     )
     page_url = escape(f"{BASE_URL}/?title={f.title_id}")
+    item_pubdate = (
+        formatdate(f.published.timestamp(), usegmt=True) if f.published else pubdate
+    )
     return (
         "<item>\n"
         f"  <title>{title}</title>\n"
         f'  <guid isPermaLink="false">{guid}</guid>\n'
         f"  <comments>{page_url}</comments>\n"
-        f"  <pubDate>{pubdate}</pubDate>\n"
+        f"  <pubDate>{item_pubdate}</pubDate>\n"
         f"{cat_tags}"
         f"  <size>{f.size}</size>\n"
         f'  <torznab:attr name="size" value="{f.size}"/>\n'

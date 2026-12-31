@@ -15,6 +15,7 @@ from .hispamula import (
     TV_TYPES,
     HispamulaSession,
     detail,
+    looks_like_tv,
     novedades,
     search,
     torznab_subcategories,
@@ -57,32 +58,85 @@ def _filter_type(typ: str, mode: str) -> bool:
     return True
 
 
-def _do_search(query: str, mode: str) -> list[tuple[Ed2kFile, list[int]]]:
+def _get_detail(session: HispamulaSession, title_id: int):
+    det = _detail_cache.get(title_id)
+    if det is not None:
+        return det
+    try:
+        det = detail(session, title_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("error detalle %s: %s", title_id, exc)
+        return None
+    _detail_cache.set(title_id, det)
+    return det
+
+
+def _detail_files(det) -> list[tuple[Ed2kFile, list[int]]]:
+    for f in det.files:
+        f.year = det.year
+    return [
+        (f, torznab_subcategories(det.type, f"{f.name} {f.group_label}"))
+        for f in det.files
+    ]
+
+
+def _search_files(query: str, mode: str, limit: int) -> list[tuple[Ed2kFile, list[int]]]:
     session = get_session()
     results = _search_cache.get(query)
     if results is None:
         results = search(session, query)
         _search_cache.set(query, results)
     files: list[tuple[Ed2kFile, list[int]]] = []
-    # El RSS sync de los *arr consulta sin `q`: se limita para no superar su
-    # timeout raspando toda la portada en frío.
-    limit = config.MAX_RESULTS if query.strip() else config.RSS_MAX_RESULTS
     for result in results[:limit]:
         if not _filter_type(result.type, mode):
             continue
-        det = _detail_cache.get(result.title_id)
+        det = _get_detail(session, result.title_id)
         if det is None:
-            try:
-                det = detail(session, result.title_id)
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("error detalle %s: %s", result.title_id, exc)
-                continue
-            _detail_cache.set(result.title_id, det)
+            continue
+        files.extend(_detail_files(det))
+    return files
+
+
+def _recent_files(mode: str) -> list[tuple[Ed2kFile, list[int]]]:
+    """Feed reciente desde atom.xml, con la fecha real de publicación.
+
+    Se recorren las novedades en su orden (más nueva primero) y se raspa el
+    detalle hasta reunir ``RSS_MAX_RESULTS`` títulos del tipo pedido. En TV
+    se prefiltra por la pista del título para no raspar películas.
+    """
+    session = get_session()
+    try:
+        entradas = novedades(session)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("error atom.xml, fallback a portada: %s", exc)
+        return _search_files("", mode, config.RSS_MAX_RESULTS)
+    if not entradas:
+        return _search_files("", mode, config.RSS_MAX_RESULTS)
+
+    files: list[tuple[Ed2kFile, list[int]]] = []
+    titulos = 0
+    for novedad in entradas:
+        if titulos >= config.RSS_MAX_RESULTS:
+            break
+        if mode == "tv" and not looks_like_tv(novedad.title):
+            continue
+        if mode == "movie" and looks_like_tv(novedad.title):
+            continue
+        det = _get_detail(session, novedad.title_id)
+        if det is None or not _filter_type(det.type, mode):
+            continue
+        titulos += 1
         for f in det.files:
             f.year = det.year
-            cats = torznab_subcategories(det.type, f"{f.name} {f.group_label}")
-            files.append((f, cats))
+            f.published = novedad.published
+        files.extend(_detail_files(det))
     return files
+
+
+def _do_search(query: str, mode: str) -> list[tuple[Ed2kFile, list[int]]]:
+    if not query.strip():
+        return _recent_files(mode)
+    return _search_files(query, mode, config.MAX_RESULTS)
 
 
 @app.get("/")
@@ -93,6 +147,9 @@ def api(request: Request) -> Response:
     if t == "caps":
         return PlainTextResponse(capabilities(), media_type="application/xml")
     query = request.query_params.get("q", "")
+    if t == "rss":
+        files = _do_search("", "all")
+        return PlainTextResponse(feed(files, ""), media_type="application/xml")
     if t in ("search", "movie", "tvsearch"):
         mode = "movie" if t == "movie" else ("tv" if t == "tvsearch" else "all")
         files = _do_search(query, mode)
@@ -112,7 +169,7 @@ def status() -> dict:
     ``caliente`` compara las novedades del atom.xml con ``_detail_cache``.
     Cuesta 1 petición a hispamula (solo el feed).
     """
-    ids = novedades(get_session())
+    ids = [n.title_id for n in novedades(get_session())]
     en_cache = sum(1 for tid in ids if _detail_cache.get(tid) is not None)
     return {
         "search_cache": _search_cache.size(),

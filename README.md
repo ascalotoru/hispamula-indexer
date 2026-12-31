@@ -4,7 +4,8 @@ Un indexador [Torznab](https://torznab.readthedocs.io/)/Newznab para [hispamula.
 
 ## Características
 
-- **API Torznab** — endpoints `caps`, `search`, `movie`, `tvsearch`.
+- **API Torznab** — endpoints `caps`, `search`, `movie`, `tvsearch` y `rss`.
+- **Feed reciente con fecha real** — `t=rss` (y `search`/`movie`/`tvsearch` sin `q`, que es lo que consulta el RSS sync de los *arr) sirve las novedades de `atom.xml` en orden de publicación y con su `pubDate` real. En `tvsearch` prefiltra por la pista del título (`Serie…`, `Miniserie…`) y confirma el tipo con la ficha; si `atom.xml` falla, cae a la portada.
 - **Extracción real de eD2k** — obtiene los enlaces `ed2k://` reales (hash + tamaño), no sólo los títulos.
 - **Autenticado** — inicia sesión en hispamula para acceder a los enlaces restringidos.
 - **Categorías Newznab** — mapea Película/Documental → Películas (2000) y Serie/Docuserie → TV (5000), con **subcategorías por calidad/formato** (HD, UHD, SD, WEB-DL, BluRay, x265…).
@@ -21,8 +22,8 @@ Un indexador [Torznab](https://torznab.readthedocs.io/)/Newznab para [hispamula.
   └──────────── enlace ed2k:// ──▶ cliente de descarga (aMule) ◀────┘
 ```
 
-1. El indexador recibe una petición de búsqueda Torznab (`q`, con `season`/`ep` opcionales).
-2. Busca en hispamula (`/?view=search&q=…`) y analiza la lista de resultados.
+1. El indexador recibe una petición de búsqueda Torznab (`q`, con `season`/`ep` opcionales). Sin `q` (feed reciente: RSS sync de los *arr o `t=rss`), recorre `atom.xml` de más nueva a más vieja y usa la fecha `published` de cada novedad como `pubDate`.
+2. Busca en hispamula (`/?view=search&q=…`) y analiza la lista de resultados; si es el feed reciente, salta ese paso y va directo a las novedades.
 3. Para cada resultado obtiene la página del título y extrae los grupos de eD2k.
 4. Descarga la lista real de enlaces y devuelve un `<item>` de Torznab por cada archivo: el `ed2k://` se envuelve en un **magnet compatible con aMulerr** (`application/x-bittorrent`), con su categoría/subcategorías Newznab y calidad (resolución, formato, codec).
 5. La aplicación *arr entrega el magnet a un cliente de descarga **aMulerr**; aMulerr lo convierte de vuelta a `ed2k://` y lo añade a aMule.
@@ -91,7 +92,7 @@ Todas las opciones son variables de entorno (`HISPAMULA_*`), leídas por `app/co
 | `HISPAMULA_CACHE_TTL`     | `3600`                       | vida de la caché (segundos) para búsquedas y páginas de título/enlaces |
 | `HISPAMULA_TIMEOUT`       | `30.0`                       | tiempo de espera HTTP (segundos)                    |
 | `HISPAMULA_MAX_RESULTS`   | `25`                         | máximo de títulos procesados por búsqueda           |
-| `HISPAMULA_RSS_MAX_RESULTS` | `10`                       | máximo de títulos para el RSS sync (sin `q`)        |
+| `HISPAMULA_RSS_MAX_RESULTS` | `10`                       | máximo de títulos del feed reciente (RSS sync sin `q` y `t=rss`) |
 | `HISPAMULA_USER_AGENT`    | `hispamula-indexer/0.1`      | cabecera User-Agent                                 |
 
 ## Desarrollo

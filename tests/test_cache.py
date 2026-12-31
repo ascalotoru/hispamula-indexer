@@ -47,8 +47,8 @@ def test_size_ignora_expiradas():
 
 
 def test_do_search_limita_el_rss(monkeypatch):
-    """El RSS sync (sin q) procesa pocos títulos para no agotar el timeout
-    de los *arr (100 s) al raspar toda la portada en frío."""
+    """Si atom.xml falla, el RSS sync (sin q) cae a la portada y procesa
+    pocos títulos para no agotar el timeout de los *arr (100 s)."""
     rows = "".join(
         f'<tr class="T1"><td><h1><a href="?title={i}">T{i}</a></h1>'
         f'<p class="TEXT">s</p><p class="INFO">Género: Película</p></td></tr>'
@@ -60,7 +60,8 @@ def test_do_search_limita_el_rss(monkeypatch):
     main._search_cache.clear()
     main._detail_cache.clear()
     main._do_search("", "movie")
-    assert len(session.calls) == 3  # 1 búsqueda + 2 fichas (no las 5)
+    assert session.calls[0] == ("/atom.xml", None)
+    assert len(session.calls) == 4  # atom + 1 búsqueda + 2 fichas (no las 5)
 
 
 def test_do_search_cachea_evitando_re_raspado(read_fixture, monkeypatch):
